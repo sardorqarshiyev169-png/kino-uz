@@ -86,14 +86,26 @@ function MovieDetailsContent() {
             if (data && data.id) isTv = true;
           }
         } else {
-          // No type specified: try /movie first, fallback to /tv
-          data = await fetchFromTMDB(`/movie/${movieId}`);
-          isTv = false;
-          if (!data || !data.id) {
-            data = await fetchFromTMDB(`/tv/${movieId}`);
-            if (data && data.id) {
+          // No type specified: query both /movie and /tv concurrently to avoid ID collisions
+          const [movieRes, tvRes] = await Promise.all([
+            fetchFromTMDB(`/movie/${movieId}`),
+            fetchFromTMDB(`/tv/${movieId}`),
+          ]);
+          if (movieRes?.id && tvRes?.id) {
+            // Both exist! If TV series has much higher popularity/votes, prefer TV
+            if ((tvRes.vote_count || 0) > (movieRes.vote_count || 0) * 1.5) {
+              data = tvRes;
               isTv = true;
+            } else {
+              data = movieRes;
+              isTv = false;
             }
+          } else if (tvRes?.id && !movieRes?.id) {
+            data = tvRes;
+            isTv = true;
+          } else if (movieRes?.id) {
+            data = movieRes;
+            isTv = false;
           }
         }
 

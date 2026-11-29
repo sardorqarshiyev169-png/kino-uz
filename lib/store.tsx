@@ -14,7 +14,7 @@ interface StoreContextType {
   watchlist: string[];
   toggleWatchlist: (movieId: string | number) => void;
   isWatchlist: (movieId: string | number) => boolean;
-  viewingHistory: { movieId: string; title: string; poster_path: string; viewed_at: string }[];
+  viewingHistory: { movieId: string; title: string; poster_path: string; viewed_at: string; media_type?: string }[];
   recordView: (movie: Movie) => void;
   reviews: Review[];
   addReview: (movieId: string | number, rating: number, comment: string) => void;
@@ -61,7 +61,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [favorites, setFavorites] = useState<string[]>(['157336', '693134', '1429']);
   const [watchlist, setWatchlist] = useState<string[]>(['872585', '94605']);
   const [viewingHistory, setViewingHistory] = useState<
-    { movieId: string; title: string; poster_path: string; viewed_at: string }[]
+    { movieId: string; title: string; poster_path: string; viewed_at: string; media_type?: string }[]
   >([
     {
       movieId: '157336',
@@ -184,6 +184,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           title: movie.title,
           poster_path: movie.poster_path,
           viewed_at: 'Hozirgina',
+          media_type: movie.media_type,
         },
         ...filtered,
       ].slice(0, 15);

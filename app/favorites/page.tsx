@@ -4,13 +4,13 @@ import React from 'react';
 import Link from 'next/link';
 import MovieCard from '@/components/MovieCard';
 import { useStore } from '@/lib/store';
-import { INITIAL_MOVIES } from '@/lib/tmdb';
+import { getAllMovies } from '@/lib/tmdb';
 import { Heart, Compass, Film, Trash2 } from 'lucide-react';
 
 export default function FavoritesPage() {
   const { favorites, toggleFavorite } = useStore();
 
-  const favoriteMovies = INITIAL_MOVIES.filter((m) => favorites.includes(String(m.id)));
+  const favoriteMovies = getAllMovies().filter((m) => favorites.includes(String(m.id)));
 
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">

@@ -159,12 +159,16 @@ export default function ProfilePage() {
 
         {viewingHistory.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {viewingHistory.map((item, idx) => (
-              <Link
-                key={idx}
-                href={`/movie/${item.movieId}`}
-                className="group flex flex-col rounded-xl border border-kinodark-border/60 bg-kinodark-surface/40 overflow-hidden hover:border-kinopurple-primary/60 transition"
-              >
+            {viewingHistory.map((item, idx) => {
+              const itemUrl = item.media_type === 'tv' || item.media_type === 'anime'
+                ? `/movie/${item.movieId}?type=tv`
+                : `/movie/${item.movieId}`;
+              return (
+                <Link
+                  key={idx}
+                  href={itemUrl}
+                  className="group flex flex-col rounded-xl border border-kinodark-border/60 bg-kinodark-surface/40 overflow-hidden hover:border-kinopurple-primary/60 transition"
+                >
                 <div className="aspect-[2/3] w-full overflow-hidden bg-kinodark-surface">
                   <img
                     src={item.poster_path}
@@ -179,7 +183,8 @@ export default function ProfilePage() {
                   <p className="text-[10px] text-kinotext-muted mt-0.5">{item.viewed_at}</p>
                 </div>
               </Link>
-            ))}
+            );
+          })}
           </div>
         ) : (
           <p className="text-xs text-kinotext-muted text-center py-8">

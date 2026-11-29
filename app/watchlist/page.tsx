@@ -4,13 +4,13 @@ import React from 'react';
 import Link from 'next/link';
 import MovieCard from '@/components/MovieCard';
 import { useStore } from '@/lib/store';
-import { INITIAL_MOVIES } from '@/lib/tmdb';
+import { getAllMovies } from '@/lib/tmdb';
 import { Bookmark, Compass, Trash2, CheckCircle2 } from 'lucide-react';
 
 export default function WatchlistPage() {
   const { watchlist, toggleWatchlist } = useStore();
 
-  const watchlistMovies = INITIAL_MOVIES.filter((m) => watchlist.includes(String(m.id)));
+  const watchlistMovies = getAllMovies().filter((m) => watchlist.includes(String(m.id)));
 
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">

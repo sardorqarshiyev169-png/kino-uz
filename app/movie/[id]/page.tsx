@@ -25,6 +25,7 @@ import {
   Server,
   CheckCircle2,
   Tv,
+  Info,
 } from 'lucide-react';
 
 export default function MovieDetailsPage() {
@@ -34,7 +35,7 @@ export default function MovieDetailsPage() {
 
   const [movie, setMovie] = useState<Movie | null>(() => getMovieById(movieId) || null);
   const [isPlayingOnline, setIsPlayingOnline] = useState(false);
-  const [selectedServer, setSelectedServer] = useState<'server1' | 'server2' | 'server3'>('server1');
+  const [selectedServer, setSelectedServer] = useState<'server1' | 'server2' | 'server3' | 'server4' | 'server5'>('server1');
   const [selectedSeason, setSelectedSeason] = useState(1);
   const [selectedEpisode, setSelectedEpisode] = useState(1);
 
@@ -124,7 +125,7 @@ export default function MovieDetailsPage() {
   const isNationalUzbek = Boolean(movie.isUzbek && !movie.isTarjima);
   const nationalKey = isNationalUzbek ? (movie.trailer_key || KNOWN_UZBEK_VIDEO_KEYS[String(movie.id)]) : undefined;
 
-  // Real full movie stream URLs: National Uzbek cinema uses verified Full HD feeds; Foreign & Tarjima movies use high-speed multiembed cinema servers
+  // Real full movie stream URLs: National Uzbek cinema uses verified Full HD feeds; Foreign & Tarjima movies use multiple top-tier cinema servers
   const getVideoSrc = () => {
     // 1. Direct Uzbek embed URL (e.g. Mover.uz with 100% full Uzbek dubbing)
     if (movie.embed_url) {
@@ -136,21 +137,38 @@ export default function MovieDetailsPage() {
       return `https://www.youtube-nocookie.com/embed/${nationalKey}?autoplay=1&rel=0`;
     }
 
-    // 3. Foreign Global Movies (Dune, Inception, Interstellar, etc.)
-    // Full 2-3 hour movies stream from dedicated cinema servers:
+    // 3. Foreign Global Movies (The Maze Runner, Dune, Interstellar, Avatar, Marvel, etc.)
     if (selectedServer === 'server1') {
+      // AutoEmbed Player (Ultra Fast, High Availability)
+      return isTvShow
+        ? `https://player.autoembed.cc/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
+        : `https://player.autoembed.cc/embed/movie/${movie.id}`;
+    }
+    if (selectedServer === 'server2') {
+      // VidLink Pro Player (Smooth 1080p stream)
+      return isTvShow
+        ? `https://vidlink.pro/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
+        : `https://vidlink.pro/movie/${movie.id}`;
+    }
+    if (selectedServer === 'server3') {
+      // MultiEmbed Cinema
       return isTvShow
         ? `https://multiembed.mov/?video_id=${movie.id}&tmdb=1&s=${selectedSeason}&e=${selectedEpisode}`
         : `https://multiembed.mov/?video_id=${movie.id}&tmdb=1`;
     }
-    if (selectedServer === 'server2') {
+    if (selectedServer === 'server4') {
+      // VidSrc VIP
       return isTvShow
-        ? `https://embed.su/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
-        : `https://embed.su/embed/movie/${movie.id}`;
+        ? `https://vidsrc.cc/v2/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
+        : `https://vidsrc.cc/v2/embed/movie/${movie.id}`;
     }
-    return isTvShow
-      ? `https://vidlink.pro/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
-      : `https://vidlink.pro/movie/${movie.id}`;
+    if (selectedServer === 'server5') {
+      // 2Embed Player
+      return isTvShow
+        ? `https://www.2embed.cc/embedtv/${movie.id}&s=${selectedSeason}&e=${selectedEpisode}`
+        : `https://www.2embed.cc/embed/${movie.id}`;
+    }
+    return `https://player.autoembed.cc/embed/movie/${movie.id}`;
   };
 
   return (
@@ -394,13 +412,13 @@ export default function MovieDetailsPage() {
                       <>
                         <button
                           onClick={() => setSelectedServer('server1')}
-                          className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                             selectedServer === 'server1'
                               ? 'bg-kinopurple-primary text-white shadow-glow-purple'
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          {movie.isUzbek ? 'Asosiy HD' : 'Server 1 (HD)'}
+                          Server 1 (HD)
                         </button>
                         <button
                           onClick={() => setSelectedServer('server2')}
@@ -410,7 +428,7 @@ export default function MovieDetailsPage() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          {movie.isUzbek ? 'Zaxira 1' : 'Server 2'}
+                          Server 2 (Pro)
                         </button>
                         <button
                           onClick={() => setSelectedServer('server3')}
@@ -420,7 +438,27 @@ export default function MovieDetailsPage() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          {movie.isUzbek ? 'Zaxira 2' : 'Server 3'}
+                          Server 3
+                        </button>
+                        <button
+                          onClick={() => setSelectedServer('server4')}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                            selectedServer === 'server4'
+                              ? 'bg-kinopurple-primary text-white shadow-glow-purple'
+                              : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
+                          }`}
+                        >
+                          Server 4 (VIP)
+                        </button>
+                        <button
+                          onClick={() => setSelectedServer('server5')}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                            selectedServer === 'server5'
+                              ? 'bg-kinopurple-primary text-white shadow-glow-purple'
+                              : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
+                          }`}
+                        >
+                          Server 5
                         </button>
                       </>
                     )}
@@ -445,18 +483,25 @@ export default function MovieDetailsPage() {
                   />
                 </div>
 
-                <div className="mt-3 flex items-center justify-between text-xs text-kinotext-muted px-1">
-                  <span>
-                    {movie.isUzbek
-                      ? `Film davomiyligi: ${movie.runtime || 120} daqiqa`
-                      : `Duration: ${movie.runtime || 120} min`}
-                  </span>
-                  {movie.embed_url || nationalKey || movie.isUzbek ? (
-                    <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> 100% O'zbek tilidagi to'liq film
+                {/* Server Notice & Official Trailer Button */}
+                <div className="mt-3 rounded-xl bg-kinodark-surface/80 border border-kinodark-border/80 p-3 text-xs text-kinotext-muted flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Info className="h-4 w-4 text-amber-400 flex-shrink-0" />
+                    <span>
+                      {movie.isUzbek
+                        ? "Agar pleyerda film ochilmasa yoki «Not Found» desa, yuqoridagi 1, 2, 3 yoki 4-Serverni bosing. Juda kamyob filmlar bepul serverlarga hali yuklanmagan bo'lishi mumkin."
+                        : "If a server displays «Not Found» or is buffering, switch to Server 1, 2, 3 or 4 above. Rare or indie movies may not be available on all free servers."}
                     </span>
-                  ) : (
-                    <span>If one server is slow, click Server 2 or Server 3 above.</span>
+                  </div>
+
+                  {movie.trailer_key && (
+                    <button
+                      onClick={() => openTrailer(movie.trailer_key!)}
+                      className="flex items-center gap-1.5 rounded-lg bg-kinopurple-primary/20 px-3 py-1.5 text-xs font-semibold text-kinopurple-secondary hover:bg-kinopurple-primary/30 transition flex-shrink-0"
+                    >
+                      <Film className="h-3.5 w-3.5" />
+                      {movie.isUzbek ? "Rasmiy Treyler (YouTube HD)" : "Watch Official Trailer"}
+                    </button>
                   )}
                 </div>
               </div>

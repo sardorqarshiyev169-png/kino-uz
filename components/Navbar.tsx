@@ -20,7 +20,7 @@ import {
   Flame,
   Star,
 } from 'lucide-react';
-import { INITIAL_MOVIES, getAllMovies } from '@/lib/tmdb';
+import { INITIAL_MOVIES, getAllMovies, fetchFromTMDB, formatTmdbItem, resolveSearchQuery } from '@/lib/tmdb';
 import { Movie } from '@/lib/types';
 
 export const Navbar: React.FC = () => {
@@ -37,23 +37,51 @@ export const Navbar: React.FC = () => {
 
   const searchRef = useRef<HTMLDivElement>(null);
 
-  // Live autocomplete search
+  // Live autocomplete search with TMDB across 900k movies
   useEffect(() => {
-    if (!searchQuery.trim()) {
+    const q = searchQuery.trim();
+    if (!q) {
       setSearchResults([]);
       return;
     }
-    const q = searchQuery.toLowerCase().trim();
-    const results = getAllMovies().filter(
+
+    // Fast local matches
+    const localMatches = getAllMovies().filter(
       (m) =>
-        m.title.toLowerCase().includes(q) ||
-        (m.original_title && m.original_title.toLowerCase().includes(q)) ||
-        m.genres.some((g) => {
-          const name = typeof g === 'string' ? g : g.name;
-          return name.toLowerCase().includes(q);
-        })
+        m.title.toLowerCase().includes(q.toLowerCase()) ||
+        (m.original_title && m.original_title.toLowerCase().includes(q.toLowerCase()))
     ).slice(0, 5);
-    setSearchResults(results);
+    setSearchResults(localMatches);
+
+    if (q.length < 2) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const resolved = resolveSearchQuery(q);
+        const data = await fetchFromTMDB('/search/multi', { query: resolved });
+        if (data?.results && Array.isArray(data.results)) {
+          const tmdbMatches = (data.results as any[])
+            .filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path)
+            .slice(0, 6)
+            .map((item) => formatTmdbItem(item, item.media_type === 'tv' ? 'tv' : 'movie'));
+
+          const seen = new Set<string>();
+          const combined: Movie[] = [];
+          for (const m of [...localMatches, ...tmdbMatches]) {
+            const sId = String(m.id);
+            if (!seen.has(sId)) {
+              seen.add(sId);
+              combined.push(m);
+            }
+          }
+          setSearchResults(combined.slice(0, 6));
+        }
+      } catch (err) {
+        console.warn('Autocomplete TMDB error:', err);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
   }, [searchQuery]);
 
   // Click outside listener for search autocomplete

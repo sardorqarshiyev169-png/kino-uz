@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import MovieCard from '@/components/MovieCard';
-import { INITIAL_MOVIES, fetchFromTMDB, formatTmdbItem } from '@/lib/tmdb';
-import { Tv, Search, Layers, Play, RefreshCw, Loader2, Sparkles } from 'lucide-react';
+import { INITIAL_MOVIES, fetchFromTMDB, formatTmdbItem, resolveSearchQuery } from '@/lib/tmdb';
+import { Tv, Search, Layers, Play, RefreshCw, Loader2, Sparkles, X } from 'lucide-react';
 import { Movie } from '@/lib/types';
 import { useStore } from '@/lib/store';
 
@@ -17,6 +17,46 @@ export default function TVSeriesPage() {
   const [tmdbPage, setTmdbPage] = useState(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  // Live search state
+  const [searchTmdbSeries, setSearchTmdbSeries] = useState<Movie[]>([]);
+  const [isSearchingLive, setIsSearchingLive] = useState(false);
+
+  // Live search from TMDB for TV series
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) {
+      setSearchTmdbSeries([]);
+      setIsSearchingLive(false);
+      return;
+    }
+
+    setIsSearchingLive(true);
+    const timer = setTimeout(async () => {
+      try {
+        const resolved = resolveSearchQuery(q);
+        const data = await fetchFromTMDB('/search/tv', {
+          query: resolved,
+          include_adult: 'false',
+        });
+
+        if (data?.results && Array.isArray(data.results)) {
+          const formatted = (data.results as any[])
+            .filter((item) => item.poster_path)
+            .map((item) => formatTmdbItem(item, 'tv'));
+          setSearchTmdbSeries(formatted);
+        } else {
+          setSearchTmdbSeries([]);
+        }
+      } catch (err) {
+        console.warn('Failed to search TMDB TV series:', err);
+      } finally {
+        setIsSearchingLive(false);
+      }
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Initial load: fetch multiple pages of TV series from TMDB
   useEffect(() => {
@@ -95,7 +135,13 @@ export default function TVSeriesPage() {
     }
   };
 
+  const isSearchActive = search.trim().length >= 2;
+
   const allSeries = useMemo(() => {
+    if (isSearchActive) {
+      return searchTmdbSeries;
+    }
+
     const local = INITIAL_MOVIES.filter((m) => m.media_type === 'tv');
     const combined = [...local];
     const seenIds = new Set<string>(local.map((m) => String(m.id)));
@@ -108,24 +154,24 @@ export default function TVSeriesPage() {
       }
     }
     return combined;
-  }, [tmdbSeries]);
+  }, [isSearchActive, searchTmdbSeries, tmdbSeries]);
 
   const filteredSeries = useMemo(() => {
     return allSeries.filter((series) => {
-      const q = search.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        series.title.toLowerCase().includes(q) ||
-        (series.uz_overview && series.uz_overview.toLowerCase().includes(q));
-
-      if (!matchesSearch) return false;
+      if (!isSearchActive && search.trim()) {
+        const q = search.toLowerCase().trim();
+        const matchesSearch =
+          series.title.toLowerCase().includes(q) ||
+          (series.uz_overview && series.uz_overview.toLowerCase().includes(q));
+        if (!matchesSearch) return false;
+      }
 
       if (filterTab === 'popular') return series.isPopular || series.vote_average >= 8.0;
       if (filterTab === 'trending') return series.isTrending || (series.vote_count || 0) > 1000;
       if (filterTab === 'topRated') return series.vote_average >= 8.5;
       return true;
     });
-  }, [allSeries, search, filterTab]);
+  }, [allSeries, isSearchActive, search, filterTab]);
 
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
@@ -180,16 +226,52 @@ export default function TVSeriesPage() {
       </div>
 
       {/* Search Input */}
-      <div className="relative mb-8">
+      <div className="relative mb-8 max-w-md">
         <Search className="absolute left-3.5 top-3 h-4 w-4 text-kinotext-muted" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search series by title or keyword..."
-          className="w-full max-w-md rounded-xl border border-kinodark-border bg-kinodark-card py-2.5 pl-10 pr-4 text-sm text-kinotext-main placeholder-kinotext-muted/60 focus:border-kinopurple-primary focus:outline-none"
+          placeholder="Search TV series by title (e.g. Breaking Bad, Squid Game)..."
+          className="w-full rounded-xl border border-kinodark-border bg-kinodark-card py-2.5 pl-10 pr-10 text-sm text-kinotext-main placeholder-kinotext-muted/60 focus:border-kinopurple-primary focus:outline-none"
         />
+        {isSearchingLive ? (
+          <Loader2 className="absolute right-3.5 top-3 h-4 w-4 text-kinopurple-secondary animate-spin" />
+        ) : search ? (
+          <button
+            onClick={() => setSearch('')}
+            className="absolute right-3.5 top-2.5 h-5 w-5 rounded-full bg-kinodark-surface text-kinotext-muted hover:text-white flex items-center justify-center text-xs"
+            title="Clear"
+          >
+            ✕
+          </button>
+        ) : null}
       </div>
+
+      {/* Live Search Status Pill */}
+      {isSearchActive && (
+        <div className="mb-6 flex items-center justify-between text-xs text-kinotext-muted bg-kinopurple-primary/10 border border-kinopurple-primary/20 px-3.5 py-2 rounded-xl max-w-md">
+          <div className="flex items-center gap-2">
+            {isSearchingLive ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 text-kinopurple-secondary animate-spin" />
+                <span>Searching TMDB for &quot;<strong className="text-white">{search}</strong>&quot;...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5 text-kinopurple-secondary" />
+                <span>Found <strong className="text-white">{filteredSeries.length}</strong> series for &quot;<strong className="text-white">{search}</strong>&quot;</span>
+              </>
+            )}
+          </div>
+          <button
+            onClick={() => setSearch('')}
+            className="text-kinopurple-secondary hover:text-white font-semibold underline text-xs"
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       {/* TV Series Grid */}
       {filteredSeries.length > 0 ? (
@@ -209,37 +291,41 @@ export default function TVSeriesPage() {
             </div>
           ))}
         </div>
-      ) : isInitialLoading ? (
+      ) : isInitialLoading || isSearchingLive ? (
         <div className="flex flex-col items-center justify-center p-16 text-center">
           <Loader2 className="h-8 w-8 text-kinopurple-primary animate-spin mb-3" />
-          <p className="text-xs text-kinotext-muted">Loading series from database...</p>
+          <p className="text-xs text-kinotext-muted">
+            {isSearchingLive ? `Searching TMDB database for "${search}"...` : 'Loading series from database...'}
+          </p>
         </div>
       ) : (
         <div className="p-12 text-center text-kinotext-muted text-xs">
-          No TV series found.
+          No TV series found for &quot;{search}&quot;.
         </div>
       )}
 
       {/* Load More Button */}
-      <div className="mt-12 text-center">
-        <button
-          onClick={handleLoadMore}
-          disabled={isLoadingMore}
-          className="inline-flex items-center gap-2 rounded-2xl border border-kinopurple-primary/40 bg-kinopurple-primary/10 px-8 py-3.5 text-sm font-bold text-kinopurple-secondary hover:bg-kinopurple-primary/20 transition disabled:opacity-50"
-        >
-          {isLoadingMore ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Loading more series...</span>
-            </>
-          ) : (
-            <>
-              <RefreshCw className="h-4 w-4" />
-              <span>Load More Series</span>
-            </>
-          )}
-        </button>
-      </div>
+      {!isSearchActive && (
+        <div className="mt-12 text-center">
+          <button
+            onClick={handleLoadMore}
+            disabled={isLoadingMore}
+            className="inline-flex items-center gap-2 rounded-2xl border border-kinopurple-primary/40 bg-kinopurple-primary/10 px-8 py-3.5 text-sm font-bold text-kinopurple-secondary hover:bg-kinopurple-primary/20 transition disabled:opacity-50"
+          >
+            {isLoadingMore ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Loading more series...</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4" />
+                <span>Load More Series</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Seasons & Episodes Modal / Drawer */}
       {selectedSeries && (

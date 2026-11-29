@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import MovieCard from '@/components/MovieCard';
-import { INITIAL_MOVIES, getAllMovies, fetchFromTMDB, formatTmdbItem } from '@/lib/tmdb';
+import { INITIAL_MOVIES, getAllMovies, fetchFromTMDB, formatTmdbItem, resolveSearchQuery } from '@/lib/tmdb';
 import { Movie } from '@/lib/types';
 import { Search, Film, Tv, Flame, User, Sparkles, Loader2 } from 'lucide-react';
 
@@ -31,22 +31,7 @@ function SearchContent() {
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        let searchTerm = q;
-        const lower = q.toLowerCase();
-        if (lower.includes('garri') || lower.includes('garry') || lower.includes('poter')) {
-          searchTerm = 'Harry Potter';
-        } else if (lower.includes('forsaj')) {
-          searchTerm = 'Fast and Furious';
-        } else if (lower.includes('qasoskorlar')) {
-          searchTerm = 'Avengers';
-        } else if (lower.includes('orgimchak') || lower.includes("o'rgimchak")) {
-          searchTerm = 'Spider-Man';
-        } else if (lower.includes('taxtlar')) {
-          searchTerm = 'Game of Thrones';
-        } else if (lower.includes('uzuklar')) {
-          searchTerm = 'Lord of the Rings';
-        }
-
+        const searchTerm = resolveSearchQuery(q);
         const data = await fetchFromTMDB('/search/multi', { query: searchTerm });
         if (data && Array.isArray(data.results)) {
           let items = (data.results as any[])
@@ -59,7 +44,7 @@ function SearchContent() {
             items.sort((a, b) => ((b.vote_count || 0) * 2 + (b.popularity || 0)) - ((a.vote_count || 0) * 2 + (a.popularity || 0)));
           }
 
-          const formatted = items.slice(0, 20).map((item) =>
+          const formatted = items.slice(0, 40).map((item) =>
             formatTmdbItem(item, item.media_type === 'tv' ? 'tv' : 'movie')
           );
           setTmdbResults(formatted);
@@ -69,7 +54,7 @@ function SearchContent() {
       } finally {
         setIsSearching(false);
       }
-    }, 350);
+    }, 280);
 
     return () => clearTimeout(timer);
   }, [query]);

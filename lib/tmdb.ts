@@ -400,6 +400,114 @@ export function getAnimeList(): Movie[] {
   return INITIAL_MOVIES.filter((m) => m.media_type === 'anime');
 }
 
+export function resolveSearchQuery(query: string): string {
+  if (!query || !query.trim()) return '';
+  const q = query.trim().toLowerCase();
+
+  const UZ_QUERY_MAP: Record<string, string> = {
+    'labirint': 'The Maze Runner',
+    'maze runner': 'The Maze Runner',
+    'garri poter': 'Harry Potter',
+    'garri potter': 'Harry Potter',
+    'garry poter': 'Harry Potter',
+    'garry potter': 'Harry Potter',
+    'forsaj': 'Fast and Furious',
+    'farsaj': 'Fast and Furious',
+    'qasoskorlar': 'Avengers',
+    'avendjers': 'Avengers',
+    'orgimchak odam': 'Spider-Man',
+    "o'rgimchak odam": 'Spider-Man',
+    'spiderman': 'Spider-Man',
+    'spider man': 'Spider-Man',
+    'temir odam': 'Iron Man',
+    'ironman': 'Iron Man',
+    'iron man': 'Iron Man',
+    'betmen': 'Batman',
+    'batman': 'Batman',
+    'titanik': 'Titanic',
+    'titanic': 'Titanic',
+    'avatar': 'Avatar',
+    "uyda yolg'iz": 'Home Alone',
+    'uyda yolgiz': 'Home Alone',
+    "cho'qintirgan ota": 'The Godfather',
+    'choqintirgan ota': 'The Godfather',
+    'godfather': 'The Godfather',
+    'matritsa': 'The Matrix',
+    'matrix': 'The Matrix',
+    'yulduzlar jangi': 'Star Wars',
+    'star wars': 'Star Wars',
+    'taxtlar oyini': 'Game of Thrones',
+    "taxtlar o'yini": 'Game of Thrones',
+    'game of thrones': 'Game of Thrones',
+    'uzuklar hukmdori': 'Lord of the Rings',
+    'lord of the rings': 'Lord of the Rings',
+    'ajoyib odam': 'Superman',
+    'supermen': 'Superman',
+    'superman': 'Superman',
+    'sheryurak': 'Braveheart',
+    'oppengeymer': 'Oppenheimer',
+    'oppenheimer': 'Oppenheimer',
+    'gladiator': 'Gladiator',
+    'jon uik': 'John Wick',
+    'jon vik': 'John Wick',
+    'john wick': 'John Wick',
+    'sherlok xolms': 'Sherlock Holmes',
+    'sherlock holmes': 'Sherlock Holmes',
+    'qora ritsar': 'The Dark Knight',
+    'dark knight': 'The Dark Knight',
+    'duna': 'Dune',
+    'dune': 'Dune',
+    'karib dengizi qaroqchilari': 'Pirates of the Caribbean',
+    'pirates of the caribbean': 'Pirates of the Caribbean',
+    'yirtqich': 'Predator',
+    'predator': 'Predator',
+    'terminator': 'Terminator',
+    'yura davri': 'Jurassic Park',
+    'yura bogi': 'Jurassic Park',
+    "yura bog'i": 'Jurassic Park',
+    'ajdaho orgatuvchilar': 'How to Train Your Dragon',
+    "ajdaho o'rgatuvchilar": 'How to Train Your Dragon',
+    'qirol sher': 'The Lion King',
+    'lion king': 'The Lion King',
+    'muzlik davri': 'Ice Age',
+    'ice age': 'Ice Age',
+    'shrek': 'Shrek',
+    'kung fu panda': 'Kung Fu Panda',
+    'panda': 'Kung Fu Panda',
+    'doktor strendj': 'Doctor Strange',
+    'doctor strange': 'Doctor Strange',
+    'tor': 'Thor',
+    'thor': 'Thor',
+    'kapitan amerika': 'Captain America',
+    'captain america': 'Captain America',
+    'dedpul': 'Deadpool',
+    'deadpool': 'Deadpool',
+    'volverin': 'Wolverine',
+    'wolverine': 'Wolverine',
+    'yulduzlar aro': 'Interstellar',
+    'yulduzlararo': 'Interstellar',
+    'interstellar': 'Interstellar',
+    'boshlanish': 'Inception',
+    'inception': 'Inception',
+    'qora pantera': 'Black Panther',
+    'black panther': 'Black Panther',
+    'forsaj 10': 'Fast X',
+    'uenzdey': 'Wednesday',
+    'wednesday': 'Wednesday',
+    'kalmar oyini': 'Squid Game',
+    "kalmar o'yini": 'Squid Game',
+    'squid game': 'Squid Game',
+  };
+
+  for (const [key, val] of Object.entries(UZ_QUERY_MAP)) {
+    if (q === key || q.startsWith(key) || q.includes(key)) {
+      return val;
+    }
+  }
+
+  return query.trim();
+}
+
 export function searchLocalMovies(query: string, type?: string, genre?: string): Movie[] {
   const q = query.toLowerCase().trim();
   const allLocal = [...INITIAL_MOVIES, ...UZBEK_MOVIES];

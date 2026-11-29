@@ -123,7 +123,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ movies }) => {
           <div className="flex flex-wrap items-center gap-3 pt-3">
             {/* Watch / Explore Button */}
             <Link
-              href={`/movie/${currentMovie.id}`}
+              href={
+                currentMovie.media_type === 'tv' || currentMovie.media_type === 'anime'
+                  ? `/movie/${currentMovie.id}?type=tv`
+                  : `/movie/${currentMovie.id}`
+              }
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-kinopurple-primary to-[#7C3AED] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-kinopurple-primary/30 hover:brightness-110 transition duration-200"
             >
               <Play className="h-4 w-4 fill-current" />

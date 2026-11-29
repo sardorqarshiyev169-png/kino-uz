@@ -24,6 +24,9 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
         : movie.genres[0].name
       : '';
 
+  const isSeries = movie.media_type === 'tv' || movie.media_type === 'anime';
+  const detailUrl = isSeries ? `/movie/${movie.id}?type=tv` : `/movie/${movie.id}`;
+
   return (
     <div className="group relative flex flex-col rounded-2xl border border-kinodark-border bg-kinodark-card overflow-hidden shadow-card transition-all duration-300 hover:-translate-y-1.5 hover:border-kinopurple-primary/60 hover:shadow-glow-purple">
       {/* Poster Image Container */}
@@ -106,7 +109,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
           </div>
 
           <Link
-            href={`/movie/${movie.id}`}
+            href={detailUrl}
             className="text-[11px] font-semibold text-kinopurple-secondary hover:underline mt-1"
           >
             {movie.isUzbek ? "Batafsil ma'lumot →" : "View Details →"}
@@ -115,7 +118,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
       </div>
 
       {/* Card Metadata Footer */}
-      <Link href={`/movie/${movie.id}`} className="flex flex-1 flex-col p-3.5">
+      <Link href={detailUrl} className="flex flex-1 flex-col p-3.5">
         <h3 className="font-heading text-sm font-bold text-kinotext-main line-clamp-1 group-hover:text-kinopurple-secondary transition">
           {movie.title}
         </h3>

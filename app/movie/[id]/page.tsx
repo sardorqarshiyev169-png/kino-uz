@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { getMovieById, INITIAL_MOVIES, fetchFromTMDB, formatTmdbItem } from '@/lib/tmdb';
 import { KNOWN_UZBEK_VIDEO_KEYS } from '@/lib/uzbek-movies';
 import { useStore } from '@/lib/store';
@@ -28,10 +28,12 @@ import {
   Info,
 } from 'lucide-react';
 
-export default function MovieDetailsPage() {
+function MovieDetailsContent() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const movieId = params.id as string;
+  const typeParam = searchParams?.get('type');
 
   const [movie, setMovie] = useState<Movie | null>(() => getMovieById(movieId) || null);
   const [isPlayingOnline, setIsPlayingOnline] = useState(false);
@@ -57,7 +59,7 @@ export default function MovieDetailsPage() {
   // If movie not in local dataset, fetch live from TMDB API
   useEffect(() => {
     let current = getMovieById(movieId);
-    if (current) {
+    if (current && (!typeParam || current.media_type === typeParam)) {
       setMovie(current);
       recordView(current);
       return;
@@ -65,14 +67,36 @@ export default function MovieDetailsPage() {
 
     async function loadTmdbMovie() {
       try {
-        let data = await fetchFromTMDB(`/movie/${movieId}`);
-        let isTv = false;
-        if (!data || !data.id) {
+        let data: any = null;
+        let isTv = typeParam === 'tv' || typeParam === 'anime';
+
+        if (isTv) {
+          // If explicitly requested as TV series or anime, query /tv endpoint!
           data = await fetchFromTMDB(`/tv/${movieId}`);
-          if (data && data.id) {
-            isTv = true;
+          if (!data || !data.id) {
+            data = await fetchFromTMDB(`/movie/${movieId}`);
+            isTv = false;
+          }
+        } else if (typeParam === 'movie') {
+          // If explicitly requested as movie, query /movie endpoint!
+          data = await fetchFromTMDB(`/movie/${movieId}`);
+          isTv = false;
+          if (!data || !data.id) {
+            data = await fetchFromTMDB(`/tv/${movieId}`);
+            if (data && data.id) isTv = true;
+          }
+        } else {
+          // No type specified: try /movie first, fallback to /tv
+          data = await fetchFromTMDB(`/movie/${movieId}`);
+          isTv = false;
+          if (!data || !data.id) {
+            data = await fetchFromTMDB(`/tv/${movieId}`);
+            if (data && data.id) {
+              isTv = true;
+            }
           }
         }
+
         if (data && data.id) {
           const formatted = formatTmdbItem(data, isTv ? 'tv' : 'movie');
           if (
@@ -80,6 +104,9 @@ export default function MovieDetailsPage() {
             (Array.isArray(data.origin_country) && data.origin_country.includes('UZ'))
           ) {
             formatted.isUzbek = true;
+          }
+          if (isTv && data.seasons) {
+            formatted.seasons = data.seasons;
           }
           setMovie(formatted);
           recordView(formatted);
@@ -91,7 +118,7 @@ export default function MovieDetailsPage() {
       }
     }
     loadTmdbMovie();
-  }, [movieId]);
+  }, [movieId, typeParam]);
 
   if (!movie) {
     return (
@@ -668,5 +695,19 @@ export default function MovieDetailsPage() {
         />
       </div>
     </div>
+  );
+}
+
+export default function MovieDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen py-24 text-center text-xs text-kinotext-muted flex items-center justify-center">
+          Film ma'lumotlari yuklanmoqda...
+        </div>
+      }
+    >
+      <MovieDetailsContent />
+    </Suspense>
   );
 }

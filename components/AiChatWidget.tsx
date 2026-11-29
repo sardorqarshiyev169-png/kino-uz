@@ -247,7 +247,11 @@ export const AiChatWidget: React.FC<AiChatWidgetProps> = ({ embedded = false }) 
 
                           <div className="flex items-center gap-2 mt-2">
                             <Link
-                              href={`/movie/${movie.id}`}
+                              href={
+                                movie.media_type === 'tv' || movie.media_type === 'anime'
+                                  ? `/movie/${movie.id}?type=tv`
+                                  : `/movie/${movie.id}`
+                              }
                               className="inline-flex items-center gap-1 text-[11px] font-semibold text-kinopurple-secondary hover:underline"
                             >
                               Ko'rish <ArrowRight className="h-3 w-3" />

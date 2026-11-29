@@ -195,13 +195,17 @@ export const Navbar: React.FC = () => {
                   Quick Results
                 </div>
                 <div className="divide-y divide-kinodark-border/40">
-                  {searchResults.map((movie) => (
-                    <Link
-                      key={movie.id}
-                      href={`/movie/${movie.id}`}
-                      onClick={() => setIsSearchOpen(false)}
-                      className="flex items-center gap-3 p-2.5 hover:bg-kinodark-surface/80 transition"
-                    >
+                  {searchResults.map((movie) => {
+                    const itemUrl = movie.media_type === 'tv' || movie.media_type === 'anime'
+                      ? `/movie/${movie.id}?type=tv`
+                      : `/movie/${movie.id}`;
+                    return (
+                      <Link
+                        key={movie.id}
+                        href={itemUrl}
+                        onClick={() => setIsSearchOpen(false)}
+                        className="flex items-center gap-3 p-2.5 hover:bg-kinodark-surface/80 transition"
+                      >
                       <img
                         src={movie.poster_path}
                         alt={movie.title}
@@ -223,7 +227,8 @@ export const Navbar: React.FC = () => {
                         </div>
                       </div>
                     </Link>
-                  ))}
+                  );
+                })}
                 </div>
                 <Link
                   href={`/search?q=${encodeURIComponent(searchQuery)}`}

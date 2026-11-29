@@ -19,25 +19,40 @@ export default function MoviesPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
-  // Initial load: fetch page 1 and page 2 from TMDB popular movies
+  // Initial load: fetch multiple pages from TMDB (popular, top-rated, now-playing)
   useEffect(() => {
     async function loadInitialTmdbMovies() {
       setIsInitialLoading(true);
       try {
-        const [page1Data, page2Data] = await Promise.all([
+        const [pop1, pop2, pop3, top1, top2, now1] = await Promise.all([
           fetchFromTMDB('/movie/popular', { page: '1' }),
+          fetchFromTMDB('/movie/popular', { page: '2' }),
+          fetchFromTMDB('/movie/popular', { page: '3' }),
           fetchFromTMDB('/movie/top_rated', { page: '1' }),
+          fetchFromTMDB('/movie/top_rated', { page: '2' }),
+          fetchFromTMDB('/movie/now_playing', { page: '1' }),
         ]);
 
         const combinedRaw = [
-          ...(page1Data?.results || []),
-          ...(page2Data?.results || []),
+          ...(pop1?.results || []),
+          ...(pop2?.results || []),
+          ...(pop3?.results || []),
+          ...(top1?.results || []),
+          ...(top2?.results || []),
+          ...(now1?.results || []),
         ];
 
-        const formatted = combinedRaw
-          .filter((item) => item.poster_path)
-          .map((item) => formatTmdbItem(item, 'movie'));
+        const seenIds = new Set<string>();
+        const uniqueRaw: any[] = [];
+        for (const item of combinedRaw) {
+          const sId = String(item.id);
+          if (item.poster_path && !seenIds.has(sId)) {
+            seenIds.add(sId);
+            uniqueRaw.push(item);
+          }
+        }
 
+        const formatted = uniqueRaw.map((item) => formatTmdbItem(item, 'movie'));
         setTmdbMovies(formatted);
       } catch (err) {
         console.warn('Failed to fetch initial TMDB movies:', err);
@@ -49,7 +64,7 @@ export default function MoviesPage() {
     loadInitialTmdbMovies();
   }, []);
 
-  // When a specific genre is selected, optionally fetch targeted discover movies from TMDB
+  // When a specific genre is selected, fetch targeted discover movies from TMDB
   useEffect(() => {
     if (selectedGenre === 'all') return;
 
@@ -65,23 +80,33 @@ export default function MoviesPage() {
 
     async function loadGenreMovies() {
       try {
-        const data = await fetchFromTMDB('/discover/movie', {
-          with_genres: String(genreId),
-          sort_by: 'popularity.desc',
-          page: '1',
+        const [page1Data, page2Data] = await Promise.all([
+          fetchFromTMDB('/discover/movie', {
+            with_genres: String(genreId),
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: String(genreId),
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+        ]);
+
+        const combined = [
+          ...(page1Data?.results || []),
+          ...(page2Data?.results || []),
+        ];
+
+        const formatted = combined
+          .filter((item) => item.poster_path)
+          .map((item) => formatTmdbItem(item, 'movie'));
+
+        setTmdbMovies((prev) => {
+          const seen = new Set(prev.map((m) => String(m.id)));
+          const newOnes = formatted.filter((m) => !seen.has(String(m.id)));
+          return [...prev, ...newOnes];
         });
-
-        if (data?.results && Array.isArray(data.results)) {
-          const formatted = (data.results as any[])
-            .filter((item) => item.poster_path)
-            .map((item) => formatTmdbItem(item, 'movie'));
-
-          setTmdbMovies((prev) => {
-            const seen = new Set(prev.map((m) => String(m.id)));
-            const newOnes = formatted.filter((m) => !seen.has(String(m.id)));
-            return [...prev, ...newOnes];
-          });
-        }
       } catch (err) {
         console.warn('Failed to load genre movies:', err);
       }
@@ -90,15 +115,25 @@ export default function MoviesPage() {
     loadGenreMovies();
   }, [selectedGenre]);
 
-  // Load more movies button handler (fetches next page from TMDB)
+  // Load more movies button handler (fetches next 2 pages from TMDB)
   const handleLoadMore = async () => {
     setIsLoadingMore(true);
-    const nextPage = tmdbPage + 1;
+    const nextPage1 = tmdbPage + 1;
+    const nextPage2 = tmdbPage + 2;
 
     try {
-      const data = await fetchFromTMDB('/movie/popular', { page: String(nextPage) });
-      if (data?.results && Array.isArray(data.results)) {
-        const formatted = (data.results as any[])
+      const [d1, d2] = await Promise.all([
+        fetchFromTMDB('/movie/popular', { page: String(nextPage1) }),
+        fetchFromTMDB('/movie/popular', { page: String(nextPage2) }),
+      ]);
+
+      const combined = [
+        ...(d1?.results || []),
+        ...(d2?.results || []),
+      ];
+
+      if (combined.length > 0) {
+        const formatted = combined
           .filter((item) => item.poster_path)
           .map((item) => formatTmdbItem(item, 'movie'));
 
@@ -108,7 +143,7 @@ export default function MoviesPage() {
           return [...prev, ...newOnes];
         });
 
-        setTmdbPage(nextPage);
+        setTmdbPage(nextPage2);
       }
     } catch (err) {
       console.warn('Failed to load more movies:', err);

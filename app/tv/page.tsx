@@ -18,25 +18,38 @@ export default function TVSeriesPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
-  // Initial load: fetch popular TV series from TMDB
+  // Initial load: fetch multiple pages of TV series from TMDB
   useEffect(() => {
     async function loadInitialTmdbSeries() {
       setIsInitialLoading(true);
       try {
-        const [popData, topData] = await Promise.all([
+        const [pop1, pop2, pop3, top1, top2] = await Promise.all([
           fetchFromTMDB('/tv/popular', { page: '1' }),
+          fetchFromTMDB('/tv/popular', { page: '2' }),
+          fetchFromTMDB('/tv/popular', { page: '3' }),
           fetchFromTMDB('/tv/top_rated', { page: '1' }),
+          fetchFromTMDB('/tv/top_rated', { page: '2' }),
         ]);
 
         const combinedRaw = [
-          ...(popData?.results || []),
-          ...(topData?.results || []),
+          ...(pop1?.results || []),
+          ...(pop2?.results || []),
+          ...(pop3?.results || []),
+          ...(top1?.results || []),
+          ...(top2?.results || []),
         ];
 
-        const formatted = combinedRaw
-          .filter((item) => item.poster_path)
-          .map((item) => formatTmdbItem(item, 'tv'));
+        const seenIds = new Set<string>();
+        const uniqueRaw: any[] = [];
+        for (const item of combinedRaw) {
+          const sId = String(item.id);
+          if (item.poster_path && !seenIds.has(sId)) {
+            seenIds.add(sId);
+            uniqueRaw.push(item);
+          }
+        }
 
+        const formatted = uniqueRaw.map((item) => formatTmdbItem(item, 'tv'));
         setTmdbSeries(formatted);
       } catch (err) {
         console.warn('Failed to fetch TMDB TV series:', err);
@@ -50,11 +63,20 @@ export default function TVSeriesPage() {
 
   const handleLoadMore = async () => {
     setIsLoadingMore(true);
-    const nextPage = tmdbPage + 1;
+    const nextPage1 = tmdbPage + 1;
+    const nextPage2 = tmdbPage + 2;
     try {
-      const data = await fetchFromTMDB('/tv/popular', { page: String(nextPage) });
-      if (data?.results && Array.isArray(data.results)) {
-        const formatted = (data.results as any[])
+      const [d1, d2] = await Promise.all([
+        fetchFromTMDB('/tv/popular', { page: String(nextPage1) }),
+        fetchFromTMDB('/tv/popular', { page: String(nextPage2) }),
+      ]);
+      const combined = [
+        ...(d1?.results || []),
+        ...(d2?.results || []),
+      ];
+
+      if (combined.length > 0) {
+        const formatted = combined
           .filter((item) => item.poster_path)
           .map((item) => formatTmdbItem(item, 'tv'));
 
@@ -64,7 +86,7 @@ export default function TVSeriesPage() {
           return [...prev, ...newOnes];
         });
 
-        setTmdbPage(nextPage);
+        setTmdbPage(nextPage2);
       }
     } catch (err) {
       console.warn('Failed to load more TV series:', err);

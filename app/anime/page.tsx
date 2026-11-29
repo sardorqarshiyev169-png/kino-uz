@@ -24,24 +24,50 @@ export default function AnimePage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
-  // Fetch live anime from TMDB
+  // Fetch live anime from TMDB (popular anime TV + anime movies)
   useEffect(() => {
     async function loadInitialTmdbAnime() {
       setIsInitialLoading(true);
       try {
-        const data = await fetchFromTMDB('/discover/tv', {
-          with_genres: '16',
-          with_original_language: 'ja',
-          sort_by: 'popularity.desc',
-          page: '1',
-        });
+        const [tvPage1, tvPage2, movieAnime] = await Promise.all([
+          fetchFromTMDB('/discover/tv', {
+            with_genres: '16',
+            with_original_language: 'ja',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/tv', {
+            with_genres: '16',
+            with_original_language: 'ja',
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '16',
+            with_original_language: 'ja',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+        ]);
 
-        if (data?.results && Array.isArray(data.results)) {
-          const formatted = (data.results as any[])
-            .filter((item) => item.poster_path)
-            .map((item) => formatTmdbItem(item, 'anime'));
-          setTmdbAnime(formatted);
+        const combinedRaw = [
+          ...(tvPage1?.results || []).map((x: any) => ({ ...x, _type: 'anime' })),
+          ...(tvPage2?.results || []).map((x: any) => ({ ...x, _type: 'anime' })),
+          ...(movieAnime?.results || []).map((x: any) => ({ ...x, _type: 'anime' })),
+        ];
+
+        const seen = new Set<string>();
+        const uniqueList: any[] = [];
+        for (const item of combinedRaw) {
+          const sId = String(item.id);
+          if (item.poster_path && !seen.has(sId)) {
+            seen.add(sId);
+            uniqueList.push(item);
+          }
         }
+
+        const formatted = uniqueList.map((item) => formatTmdbItem(item, 'anime'));
+        setTmdbAnime(formatted);
       } catch (err) {
         console.warn('Failed to load anime from TMDB:', err);
       } finally {
@@ -54,17 +80,31 @@ export default function AnimePage() {
 
   const handleLoadMore = async () => {
     setIsLoadingMore(true);
-    const nextPage = tmdbPage + 1;
+    const nextPage1 = tmdbPage + 1;
+    const nextPage2 = tmdbPage + 2;
     try {
-      const data = await fetchFromTMDB('/discover/tv', {
-        with_genres: '16',
-        with_original_language: 'ja',
-        sort_by: 'popularity.desc',
-        page: String(nextPage),
-      });
+      const [d1, d2] = await Promise.all([
+        fetchFromTMDB('/discover/tv', {
+          with_genres: '16',
+          with_original_language: 'ja',
+          sort_by: 'popularity.desc',
+          page: String(nextPage1),
+        }),
+        fetchFromTMDB('/discover/tv', {
+          with_genres: '16',
+          with_original_language: 'ja',
+          sort_by: 'popularity.desc',
+          page: String(nextPage2),
+        }),
+      ]);
 
-      if (data?.results && Array.isArray(data.results)) {
-        const formatted = (data.results as any[])
+      const combined = [
+        ...(d1?.results || []),
+        ...(d2?.results || []),
+      ];
+
+      if (combined.length > 0) {
+        const formatted = (combined as any[])
           .filter((item) => item.poster_path)
           .map((item) => formatTmdbItem(item, 'anime'));
 
@@ -74,7 +114,7 @@ export default function AnimePage() {
           return [...prev, ...newOnes];
         });
 
-        setTmdbPage(nextPage);
+        setTmdbPage(nextPage2);
       }
     } catch (err) {
       console.warn('Failed to load more anime:', err);

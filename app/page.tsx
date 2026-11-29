@@ -30,6 +30,11 @@ import {
   ShieldCheck,
   Zap,
   Award,
+  Swords,
+  Rocket,
+  Smile,
+  ShieldAlert,
+  Globe,
 } from 'lucide-react';
 
 export default function HomePage() {
@@ -40,6 +45,11 @@ export default function HomePage() {
   const [tvSeries, setTvSeries] = useState(getTVSeries);
   const [anime, setAnime] = useState(getAnimeList);
   const [uzbekMovies, setUzbekMovies] = useState(UZBEK_MOVIES);
+  const [actionMovies, setActionMovies] = useState<any[]>([]);
+  const [scifiMovies, setScifiMovies] = useState<any[]>([]);
+  const [familyMovies, setFamilyMovies] = useState<any[]>([]);
+  const [crimeMovies, setCrimeMovies] = useState<any[]>([]);
+  const [koreanCinema, setKoreanCinema] = useState<any[]>([]);
   const [heroMovies, setHeroMovies] = useState(() =>
     INITIAL_MOVIES.filter((m) => m.isFeatured || m.isTrending)
   );
@@ -48,69 +58,145 @@ export default function HomePage() {
   useEffect(() => {
     async function loadLiveWeeklyMovies() {
       try {
-        const [trendData, popData, topData, nowData, tvData, animeData] = await Promise.all([
-          fetchFromTMDB('/trending/movie/week'),
-          fetchFromTMDB('/movie/popular'),
-          fetchFromTMDB('/movie/top_rated'),
-          fetchFromTMDB('/movie/now_playing'),
-          fetchFromTMDB('/tv/popular'),
+        const [
+          trend1, trend2,
+          pop1, pop2,
+          top1, top2,
+          now1, now2,
+          tv1, tv2,
+          anime1, anime2,
+          act1, act2,
+          sci1, sci2,
+          fam1, fam2,
+          crm1, crm2,
+          kor1, kor2,
+        ] = await Promise.all([
+          fetchFromTMDB('/trending/movie/week', { page: '1' }),
+          fetchFromTMDB('/trending/movie/week', { page: '2' }),
+          fetchFromTMDB('/movie/popular', { page: '1' }),
+          fetchFromTMDB('/movie/popular', { page: '2' }),
+          fetchFromTMDB('/movie/top_rated', { page: '1' }),
+          fetchFromTMDB('/movie/top_rated', { page: '2' }),
+          fetchFromTMDB('/movie/now_playing', { page: '1' }),
+          fetchFromTMDB('/movie/now_playing', { page: '2' }),
+          fetchFromTMDB('/tv/popular', { page: '1' }),
+          fetchFromTMDB('/tv/popular', { page: '2' }),
           fetchFromTMDB('/discover/tv', {
             with_genres: '16',
             with_original_language: 'ja',
             sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/tv', {
+            with_genres: '16',
+            with_original_language: 'ja',
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '28',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '28',
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '878,14',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '878,14',
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '10751,35',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '10751,35',
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '80,9648',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/movie', {
+            with_genres: '80,9648',
+            sort_by: 'popularity.desc',
+            page: '2',
+          }),
+          fetchFromTMDB('/discover/tv', {
+            with_original_language: 'ko',
+            sort_by: 'popularity.desc',
+            page: '1',
+          }),
+          fetchFromTMDB('/discover/tv', {
+            with_original_language: 'ko',
+            sort_by: 'popularity.desc',
+            page: '2',
           }),
         ]);
 
-        if (trendData?.results && Array.isArray(trendData.results)) {
-          const list = trendData.results
-            .filter((x: any) => x.poster_path)
-            .slice(0, 16)
-            .map((x: any) => formatTmdbItem(x, 'movie'));
-          if (list.length > 0) {
-            setTrending(list);
-            setHeroMovies(list.slice(0, 5));
+        const combineAndFormat = (pages: any[], type: 'movie' | 'tv' | 'anime' = 'movie', limit = 36) => {
+          const list: any[] = [];
+          const seen = new Set<string>();
+          for (const p of pages) {
+            if (p?.results && Array.isArray(p.results)) {
+              for (const item of p.results) {
+                const sId = String(item.id);
+                if (item.poster_path && !seen.has(sId)) {
+                  seen.add(sId);
+                  list.push(item);
+                }
+              }
+            }
           }
+          return list.slice(0, limit).map((x) => formatTmdbItem(x, type));
+        };
+
+        const trendingList = combineAndFormat([trend1, trend2], 'movie', 36);
+        if (trendingList.length > 0) {
+          setTrending(trendingList);
+          setHeroMovies(trendingList.slice(0, 10));
         }
 
-        if (popData?.results && Array.isArray(popData.results)) {
-          const list = popData.results
-            .filter((x: any) => x.poster_path)
-            .slice(0, 16)
-            .map((x: any) => formatTmdbItem(x, 'movie'));
-          if (list.length > 0) setPopular(list);
-        }
+        const popularList = combineAndFormat([pop1, pop2], 'movie', 36);
+        if (popularList.length > 0) setPopular(popularList);
 
-        if (topData?.results && Array.isArray(topData.results)) {
-          const list = topData.results
-            .filter((x: any) => x.poster_path)
-            .slice(0, 16)
-            .map((x: any) => formatTmdbItem(x, 'movie'));
-          if (list.length > 0) setTopRated(list);
-        }
+        const topRatedList = combineAndFormat([top1, top2], 'movie', 36);
+        if (topRatedList.length > 0) setTopRated(topRatedList);
 
-        if (nowData?.results && Array.isArray(nowData.results)) {
-          const list = nowData.results
-            .filter((x: any) => x.poster_path)
-            .slice(0, 16)
-            .map((x: any) => formatTmdbItem(x, 'movie'));
-          if (list.length > 0) setRecent(list);
-        }
+        const recentList = combineAndFormat([now1, now2], 'movie', 36);
+        if (recentList.length > 0) setRecent(recentList);
 
-        if (tvData?.results && Array.isArray(tvData.results)) {
-          const list = tvData.results
-            .filter((x: any) => x.poster_path)
-            .slice(0, 16)
-            .map((x: any) => formatTmdbItem(x, 'tv'));
-          if (list.length > 0) setTvSeries(list);
-        }
+        const tvList = combineAndFormat([tv1, tv2], 'tv', 36);
+        if (tvList.length > 0) setTvSeries(tvList);
 
-        if (animeData?.results && Array.isArray(animeData.results)) {
-          const list = animeData.results
-            .filter((x: any) => x.poster_path)
-            .slice(0, 16)
-            .map((x: any) => formatTmdbItem(x, 'anime'));
-          if (list.length > 0) setAnime(list);
-        }
+        const animeList = combineAndFormat([anime1, anime2], 'anime', 36);
+        if (animeList.length > 0) setAnime(animeList);
+
+        const actionList = combineAndFormat([act1, act2], 'movie', 36);
+        if (actionList.length > 0) setActionMovies(actionList);
+
+        const scifiList = combineAndFormat([sci1, sci2], 'movie', 36);
+        if (scifiList.length > 0) setScifiMovies(scifiList);
+
+        const famList = combineAndFormat([fam1, fam2], 'movie', 36);
+        if (famList.length > 0) setFamilyMovies(famList);
+
+        const crimeList = combineAndFormat([crm1, crm2], 'movie', 36);
+        if (crimeList.length > 0) setCrimeMovies(crimeList);
+
+        const korList = combineAndFormat([kor1, kor2], 'tv', 36);
+        if (korList.length > 0) setKoreanCinema(korList);
       } catch (err) {
         console.warn('Failed to load weekly live movies:', err);
       }
@@ -202,6 +288,17 @@ export default function HomePage() {
         icon={Flame}
       />
 
+      {/* 3.5. Action & Marvel Superheroes */}
+      {actionMovies.length > 0 && (
+        <MovieCarousel
+          title="Action & Superheroes"
+          subtitle="Explosive stunts, Marvel & DC epics, and adrenaline blockbusters"
+          movies={actionMovies}
+          viewAllLink="/movies?genre=Action"
+          icon={Swords}
+        />
+      )}
+
       {/* 4. Top Rated Movies */}
       <MovieCarousel
         title="Top Rated Movies"
@@ -210,6 +307,17 @@ export default function HomePage() {
         viewAllLink="/movies?sort=rating"
         icon={Star}
       />
+
+      {/* 4.5. Sci-Fi & Fantasy Blockbusters */}
+      {scifiMovies.length > 0 && (
+        <MovieCarousel
+          title="Sci-Fi & Fantasy"
+          subtitle="Mind-bending adventures, space exploration, and mythical worlds"
+          movies={scifiMovies}
+          viewAllLink="/movies?genre=Sci-Fi"
+          icon={Rocket}
+        />
+      )}
 
       {/* 5. Recently Released Movies */}
       <MovieCarousel
@@ -220,6 +328,28 @@ export default function HomePage() {
         icon={Clock}
       />
 
+      {/* 5.5. Family & Animation Hits */}
+      {familyMovies.length > 0 && (
+        <MovieCarousel
+          title="Family & Comedy Hits"
+          subtitle="Heartwarming family stories, laugh-out-loud comedy, and universal favorites"
+          movies={familyMovies}
+          viewAllLink="/movies?genre=Comedy"
+          icon={Smile}
+        />
+      )}
+
+      {/* 5.8. Crime & Mystery Thrillers */}
+      {crimeMovies.length > 0 && (
+        <MovieCarousel
+          title="Crime & Mystery Thrillers"
+          subtitle="Intense investigations, underworld syndicates, and psychological plots"
+          movies={crimeMovies}
+          viewAllLink="/movies?genre=Crime"
+          icon={ShieldAlert}
+        />
+      )}
+
       {/* 6. Popular TV Series */}
       <MovieCarousel
         title="Popular TV Series"
@@ -228,6 +358,17 @@ export default function HomePage() {
         viewAllLink="/tv"
         icon={Tv}
       />
+
+      {/* 6.5. K-Drama & Asian Cinema */}
+      {koreanCinema.length > 0 && (
+        <MovieCarousel
+          title="K-Drama & Asian Hits"
+          subtitle="Acclaimed Korean dramas, emotional thrillers, and award-winning series"
+          movies={koreanCinema}
+          viewAllLink="/tv"
+          icon={Globe}
+        />
+      )}
 
       {/* 7. Anime Recommendations */}
       <MovieCarousel

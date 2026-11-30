@@ -26,6 +26,8 @@ import {
   CheckCircle2,
   Tv,
   Info,
+  Maximize,
+  Minimize,
 } from 'lucide-react';
 
 function MovieDetailsContent() {
@@ -40,6 +42,46 @@ function MovieDetailsContent() {
   const [selectedServer, setSelectedServer] = useState<'server1' | 'server2' | 'server3' | 'server4' | 'server5'>('server1');
   const [selectedSeason, setSelectedSeason] = useState(1);
   const [selectedEpisode, setSelectedEpisode] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Fullscreen change listener
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+    };
+  }, []);
+
+  const handleFullscreen = () => {
+    const iframe = document.getElementById('cinema-player-iframe') as HTMLIFrameElement;
+    const box = document.getElementById('cinema-player-box');
+    const target = iframe || box;
+
+    if (!document.fullscreenElement) {
+      if (target?.requestFullscreen) {
+        target.requestFullscreen().catch(() => {
+          box?.requestFullscreen().catch(() => {});
+        });
+      } else if ((target as any)?.webkitRequestFullscreen) {
+        (target as any).webkitRequestFullscreen();
+      } else if ((target as any)?.mozRequestFullScreen) {
+        (target as any).mozRequestFullScreen();
+      } else if ((target as any)?.msRequestFullscreen) {
+        (target as any).msRequestFullscreen();
+      }
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if ((document as any).webkitExitFullscreen) {
+        (document as any).webkitExitFullscreen();
+      }
+    }
+  };
 
   // Auto-scroll to player when opened via ?play=1
   useEffect(() => {
@@ -280,6 +322,18 @@ function MovieDetailsContent() {
                   : 'Watch Movie (Full HD)'}
               </button>
 
+              {/* Fullscreen Trigger Button */}
+              <button
+                onClick={() => {
+                  setIsPlayingOnline(true);
+                  handleFullscreen();
+                }}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-kinopurple-primary/50 bg-kinopurple-primary/10 py-2.5 text-xs font-bold text-kinopurple-secondary hover:bg-kinopurple-primary hover:text-white transition cursor-pointer"
+              >
+                <Maximize className="h-4 w-4" />
+                {movie.isUzbek ? "To'liq ekranda tomosha qilish" : "Watch in Fullscreen"}
+              </button>
+
               {movie.external_watch_url && (
                 <a
                   href={movie.external_watch_url}
@@ -518,9 +572,20 @@ function MovieDetailsContent() {
                         </button>
                       </>
                     )}
+
+                    {/* Fullscreen Toolbar Button */}
+                    <button
+                      onClick={handleFullscreen}
+                      className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-kinopurple-primary to-[#7C3AED] px-3.5 py-1.5 text-xs font-bold text-white shadow-lg shadow-kinopurple-primary/30 hover:brightness-110 transition cursor-pointer"
+                      title={movie.isUzbek ? "To'liq ekran rejimi" : "Toggle Fullscreen"}
+                    >
+                      {isFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
+                      <span>{isFullscreen ? (movie.isUzbek ? "Kichraytirish" : "Exit Fullscreen") : (movie.isUzbek ? "To'liq ekran" : "Fullscreen")}</span>
+                    </button>
+
                     <button
                       onClick={() => setIsPlayingOnline(false)}
-                      className="rounded-xl bg-kinodark-surface border border-kinodark-border px-2.5 py-1.5 text-xs font-semibold text-kinotext-muted hover:text-white ml-1"
+                      className="rounded-xl bg-kinodark-surface border border-kinodark-border px-2.5 py-1.5 text-xs font-semibold text-kinotext-muted hover:text-white ml-1 cursor-pointer"
                     >
                       {movie.isUzbek ? '✕ Yopish' : '✕ Close'}
                     </button>
@@ -528,15 +593,29 @@ function MovieDetailsContent() {
                 </div>
 
                 {/* Real Movie Video Frame */}
-                <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner border border-kinodark-border">
+                <div 
+                  id="cinema-player-box"
+                  className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner border border-kinodark-border group/player"
+                >
                   <iframe
+                    id="cinema-player-iframe"
                     key={`${selectedServer}-${selectedSeason}-${selectedEpisode}`}
                     src={getVideoSrc()}
                     title={movie.title}
                     className="absolute inset-0 h-full w-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                    allowFullScreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen *; display-capture"
+                    allowFullScreen={true}
                   />
+
+                  {/* Floating Quick Fullscreen Overlay Button on Video */}
+                  <button
+                    onClick={handleFullscreen}
+                    className="absolute top-3 right-3 z-30 flex items-center gap-1.5 rounded-xl bg-black/80 hover:bg-kinopurple-primary text-white px-3 py-1.5 text-xs font-bold backdrop-blur-md border border-white/20 shadow-xl transition cursor-pointer"
+                    title={movie.isUzbek ? "To'liq ekranda tomosha qilish" : "Watch in Fullscreen"}
+                  >
+                    {isFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
+                    <span>{isFullscreen ? (movie.isUzbek ? "Kichraytirish" : "Exit") : (movie.isUzbek ? "To'liq ekran" : "Fullscreen")}</span>
+                  </button>
                 </div>
 
                 {/* Server Notice & Official Trailer Button */}

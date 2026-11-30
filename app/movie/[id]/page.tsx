@@ -36,10 +36,21 @@ function MovieDetailsContent() {
   const typeParam = searchParams?.get('type');
 
   const [movie, setMovie] = useState<Movie | null>(() => getMovieById(movieId) || null);
-  const [isPlayingOnline, setIsPlayingOnline] = useState(false);
+  const [isPlayingOnline, setIsPlayingOnline] = useState(true);
   const [selectedServer, setSelectedServer] = useState<'server1' | 'server2' | 'server3' | 'server4' | 'server5'>('server1');
   const [selectedSeason, setSelectedSeason] = useState(1);
   const [selectedEpisode, setSelectedEpisode] = useState(1);
+
+  // Auto-scroll to player when opened via ?play=1
+  useEffect(() => {
+    if (searchParams?.get('play') === '1') {
+      setIsPlayingOnline(true);
+      const timer = setTimeout(() => {
+        document.getElementById('cinema-player')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [searchParams]);
 
   const {
     openTrailer,
@@ -178,36 +189,38 @@ function MovieDetailsContent() {
 
     // 3. Foreign Global Movies (The Maze Runner, Dune, Interstellar, Avatar, Marvel, etc.)
     if (selectedServer === 'server1') {
-      // AutoEmbed Player (Ultra Fast, High Availability)
+      // Server 1: VidPrime Player (Ultra Fast 1-Click Full HD, Highest Availability)
       return isTvShow
-        ? `https://player.autoembed.cc/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
-        : `https://player.autoembed.cc/embed/movie/${movie.id}`;
+        ? `https://vidsrc.pm/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
+        : `https://vidsrc.pm/embed/movie/${movie.id}`;
     }
     if (selectedServer === 'server2') {
-      // VidLink Pro Player (Smooth 1080p stream)
-      return isTvShow
-        ? `https://vidlink.pro/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
-        : `https://vidlink.pro/movie/${movie.id}`;
-    }
-    if (selectedServer === 'server3') {
-      // MultiEmbed Cinema
+      // Server 2: MultiEmbed Cinema (Multiple internal server streams & subtitles)
       return isTvShow
         ? `https://multiembed.mov/?video_id=${movie.id}&tmdb=1&s=${selectedSeason}&e=${selectedEpisode}`
         : `https://multiembed.mov/?video_id=${movie.id}&tmdb=1`;
     }
-    if (selectedServer === 'server4') {
-      // VidSrc VIP
+    if (selectedServer === 'server3') {
+      // Server 3: AutoEmbed Cinema
       return isTvShow
-        ? `https://vidsrc.cc/v2/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
-        : `https://vidsrc.cc/v2/embed/movie/${movie.id}`;
+        ? `https://autoembed.co/tv/tmdb/${movie.id}-${selectedSeason}-${selectedEpisode}`
+        : `https://autoembed.co/movie/tmdb/${movie.id}`;
     }
-    if (selectedServer === 'server5') {
-      // 2Embed Player
+    if (selectedServer === 'server4') {
+      // Server 4: 2Embed Player
       return isTvShow
         ? `https://www.2embed.cc/embedtv/${movie.id}&s=${selectedSeason}&e=${selectedEpisode}`
         : `https://www.2embed.cc/embed/${movie.id}`;
     }
-    return `https://player.autoembed.cc/embed/movie/${movie.id}`;
+    if (selectedServer === 'server5') {
+      // Server 5: VidSrc Cinema
+      return isTvShow
+        ? `https://vidsrc.me/embed/tv?tmdb=${movie.id}&season=${selectedSeason}&episode=${selectedEpisode}`
+        : `https://vidsrc.me/embed/movie?tmdb=${movie.id}`;
+    }
+    return isTvShow
+      ? `https://vidsrc.pm/embed/tv/${movie.id}/${selectedSeason}/${selectedEpisode}`
+      : `https://vidsrc.pm/embed/movie/${movie.id}`;
   };
 
   return (
@@ -254,8 +267,12 @@ function MovieDetailsContent() {
                 onClick={() => {
                   setIsPlayingOnline(true);
                   setSelectedServer('server1');
+                  const el = document.getElementById('cinema-player');
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }
                 }}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-kinopurple-primary to-[#7C3AED] py-3.5 text-sm font-bold text-white shadow-lg shadow-kinopurple-primary/30 hover:brightness-110 transition"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-kinopurple-primary to-[#7C3AED] py-3.5 text-sm font-bold text-white shadow-lg shadow-kinopurple-primary/30 hover:brightness-110 transition cursor-pointer"
               >
                 <Play className="h-4 w-4 fill-current" />
                 {movie.isUzbek
@@ -383,7 +400,7 @@ function MovieDetailsContent() {
 
             {/* Full Movie Online Cinema Player */}
             {isPlayingOnline && (
-              <div className="rounded-3xl border border-kinopurple-primary bg-kinodark-card overflow-hidden shadow-2xl shadow-kinopurple-primary/40 p-3 sm:p-5 animate-fadeIn">
+              <div id="cinema-player" className="rounded-3xl border border-kinopurple-primary bg-kinodark-card overflow-hidden shadow-2xl shadow-kinopurple-primary/40 p-3 sm:p-5 animate-fadeIn scroll-mt-24">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-kinodark-border pb-3 mb-3">
                   <div className="flex items-center gap-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-kinopurple-primary text-white shadow-glow-purple">
@@ -399,7 +416,7 @@ function MovieDetailsContent() {
                             ? "O'zbek tilida to'liq film (Mover HD)"
                             : nationalKey
                               ? "O'zbek tilida to'liq film (Uzbekkino Rasmiy HD)"
-                              : (movie.isUzbek ? "To'liq film pleyeri (Full HD)" : "Full Movie Player (Full HD)")
+                              : (movie.isUzbek ? "To'liq film pleyeri (Server 1 Full HD)" : "Full Movie Player (Server 1 Full HD)")
                         }
                       </p>
                     </div>
@@ -457,7 +474,7 @@ function MovieDetailsContent() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          Server 1 (HD)
+                          Server 1 (Asosiy HD)
                         </button>
                         <button
                           onClick={() => setSelectedServer('server2')}
@@ -467,7 +484,7 @@ function MovieDetailsContent() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          Server 2 (Pro)
+                          Server 2 (Zaxira HD)
                         </button>
                         <button
                           onClick={() => setSelectedServer('server3')}
@@ -477,7 +494,7 @@ function MovieDetailsContent() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          Server 3
+                          Server 3 (Auto HD)
                         </button>
                         <button
                           onClick={() => setSelectedServer('server4')}
@@ -487,7 +504,7 @@ function MovieDetailsContent() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          Server 4 (VIP)
+                          Server 4 (2Embed)
                         </button>
                         <button
                           onClick={() => setSelectedServer('server5')}
@@ -497,7 +514,7 @@ function MovieDetailsContent() {
                               : 'bg-kinodark-surface text-kinotext-muted hover:text-white'
                           }`}
                         >
-                          Server 5
+                          Server 5 (VIP)
                         </button>
                       </>
                     )}
@@ -517,7 +534,7 @@ function MovieDetailsContent() {
                     src={getVideoSrc()}
                     title={movie.title}
                     className="absolute inset-0 h-full w-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                     allowFullScreen
                   />
                 </div>
@@ -525,11 +542,11 @@ function MovieDetailsContent() {
                 {/* Server Notice & Official Trailer Button */}
                 <div className="mt-3 rounded-xl bg-kinodark-surface/80 border border-kinodark-border/80 p-3 text-xs text-kinotext-muted flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <Info className="h-4 w-4 text-amber-400 flex-shrink-0" />
+                    <Info className="h-4 w-4 text-emerald-400 flex-shrink-0" />
                     <span>
                       {movie.isUzbek
-                        ? "Agar pleyerda film ochilmasa yoki «Not Found» desa, yuqoridagi 1, 2, 3 yoki 4-Serverni bosing. Juda kamyob filmlar bepul serverlarga hali yuklanmagan bo'lishi mumkin."
-                        : "If a server displays «Not Found» or is buffering, switch to Server 1, 2, 3 or 4 above. Rare or indie movies may not be available on all free servers."}
+                        ? "1-Server avtomatik ravishda eng tezkor va yuqori sifatda (Full HD) ochiladi. Boshqa zaxira yoki subtitrli oqimlar kerak bo'lsa, 2, 3 yoki 4-Serverni tanlashingiz mumkin."
+                        : "Server 1 streams immediately in Ultra Full HD. For alternative mirrors or subtitles, choose Server 2, 3, or 4 above."}
                     </span>
                   </div>
 

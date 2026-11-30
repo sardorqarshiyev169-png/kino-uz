@@ -58,20 +58,14 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
 
         {/* Hover Quick Actions Overlay */}
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 p-4">
-          {/* Quick Play Trailer */}
-          {movie.trailer_key && (
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openTrailer(movie.trailer_key!);
-              }}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-kinopurple-primary to-[#7C3AED] text-white shadow-lg shadow-kinopurple-primary/50 transition-transform duration-200 hover:scale-110"
-              title="Watch Trailer"
-            >
-              <Play className="h-5 w-5 fill-current ml-0.5" />
-            </button>
-          )}
+          {/* Quick Play Full Movie */}
+          <Link
+            href={`${detailUrl}${detailUrl.includes('?') ? '&' : '?'}play=1`}
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-kinopurple-primary to-[#7C3AED] text-white shadow-lg shadow-kinopurple-primary/50 transition-transform duration-200 hover:scale-110"
+            title={movie.isUzbek ? "Kinoni tomosha qilish" : "Watch Movie"}
+          >
+            <Play className="h-5 w-5 fill-current ml-0.5" />
+          </Link>
 
           {/* Quick Favorite & Watchlist buttons */}
           <div className="flex items-center gap-2">

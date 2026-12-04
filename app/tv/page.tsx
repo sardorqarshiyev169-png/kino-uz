@@ -14,7 +14,7 @@ export default function TVSeriesPage() {
   const [selectedSeries, setSelectedSeries] = useState<Movie | null>(null);
 
   const [tmdbSeries, setTmdbSeries] = useState<Movie[]>([]);
-  const [tmdbPage, setTmdbPage] = useState(1);
+  const [tmdbPage, setTmdbPage] = useState(4);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -63,20 +63,26 @@ export default function TVSeriesPage() {
     async function loadInitialTmdbSeries() {
       setIsInitialLoading(true);
       try {
-        const [pop1, pop2, pop3, top1, top2] = await Promise.all([
+        const [pop1, pop2, pop3, pop4, trend1, top1, top2, air1] = await Promise.all([
           fetchFromTMDB('/tv/popular', { page: '1' }),
           fetchFromTMDB('/tv/popular', { page: '2' }),
           fetchFromTMDB('/tv/popular', { page: '3' }),
+          fetchFromTMDB('/tv/popular', { page: '4' }),
+          fetchFromTMDB('/trending/tv/week', { page: '1' }),
           fetchFromTMDB('/tv/top_rated', { page: '1' }),
           fetchFromTMDB('/tv/top_rated', { page: '2' }),
+          fetchFromTMDB('/tv/on_the_air', { page: '1' }),
         ]);
 
         const combinedRaw = [
           ...(pop1?.results || []),
           ...(pop2?.results || []),
           ...(pop3?.results || []),
+          ...(pop4?.results || []),
+          ...(trend1?.results || []),
           ...(top1?.results || []),
           ...(top2?.results || []),
+          ...(air1?.results || []),
         ];
 
         const seenIds = new Set<string>();
@@ -105,14 +111,17 @@ export default function TVSeriesPage() {
     setIsLoadingMore(true);
     const nextPage1 = tmdbPage + 1;
     const nextPage2 = tmdbPage + 2;
+    const nextPage3 = tmdbPage + 3;
     try {
-      const [d1, d2] = await Promise.all([
+      const [d1, d2, d3] = await Promise.all([
         fetchFromTMDB('/tv/popular', { page: String(nextPage1) }),
         fetchFromTMDB('/tv/popular', { page: String(nextPage2) }),
+        fetchFromTMDB('/tv/popular', { page: String(nextPage3) }),
       ]);
       const combined = [
         ...(d1?.results || []),
         ...(d2?.results || []),
+        ...(d3?.results || []),
       ];
 
       if (combined.length > 0) {
@@ -126,7 +135,7 @@ export default function TVSeriesPage() {
           return [...prev, ...newOnes];
         });
 
-        setTmdbPage(nextPage2);
+        setTmdbPage(nextPage3);
       }
     } catch (err) {
       console.warn('Failed to load more TV series:', err);

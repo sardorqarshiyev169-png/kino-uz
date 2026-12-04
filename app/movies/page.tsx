@@ -1,50 +1,72 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import MovieCard from '@/components/MovieCard';
 import { INITIAL_MOVIES, GENRES, fetchFromTMDB, formatTmdbItem, resolveSearchQuery } from '@/lib/tmdb';
 import { UZBEK_MOVIES } from '@/lib/uzbek-movies';
 import { Movie } from '@/lib/types';
 import { Search, Film, Loader2, Sparkles, RefreshCw, X } from 'lucide-react';
 
-export default function MoviesPage() {
+function MoviesCatalogContent() {
+  const searchParams = useSearchParams();
+  const initialGenre = searchParams?.get('genre') || 'all';
+  const initialYear = searchParams?.get('year') || 'all';
+  const initialSort = (searchParams?.get('sort') as 'popularity' | 'rating' | 'newest' | 'title') || 'popularity';
+
   const [search, setSearch] = useState('');
-  const [selectedGenre, setSelectedGenre] = useState('all');
-  const [selectedYear, setSelectedYear] = useState('all');
+  const [selectedGenre, setSelectedGenre] = useState(initialGenre);
+  const [selectedYear, setSelectedYear] = useState(initialYear);
   const [minRating, setMinRating] = useState(0);
-  const [sortBy, setSortBy] = useState<'popularity' | 'rating' | 'newest' | 'title'>('popularity');
+  const [sortBy, setSortBy] = useState<'popularity' | 'rating' | 'newest' | 'title'>(initialSort);
 
   // Live TMDB catalog state
   const [tmdbMovies, setTmdbMovies] = useState<Movie[]>([]);
-  const [tmdbPage, setTmdbPage] = useState(1);
+  const [tmdbPage, setTmdbPage] = useState(4);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  // Sync URL query params if user navigates via Home links
+  useEffect(() => {
+    const g = searchParams?.get('genre');
+    const y = searchParams?.get('year');
+    const s = searchParams?.get('sort') as 'popularity' | 'rating' | 'newest' | 'title' | null;
+    if (g) setSelectedGenre(g);
+    if (y) setSelectedYear(y);
+    if (s) setSortBy(s);
+  }, [searchParams]);
 
   // Live TMDB search state
   const [searchTmdbMovies, setSearchTmdbMovies] = useState<Movie[]>([]);
   const [isSearchingLive, setIsSearchingLive] = useState(false);
 
-  // Initial load: fetch multiple pages from TMDB (popular, top-rated, now-playing)
+  // Initial load: fetch multiple pages from TMDB (popular, top-rated, now-playing, trending)
   useEffect(() => {
     async function loadInitialTmdbMovies() {
       setIsInitialLoading(true);
       try {
-        const [pop1, pop2, pop3, top1, top2, now1] = await Promise.all([
+        const [pop1, pop2, pop3, pop4, top1, top2, now1, now2, trend1] = await Promise.all([
           fetchFromTMDB('/movie/popular', { page: '1' }),
           fetchFromTMDB('/movie/popular', { page: '2' }),
           fetchFromTMDB('/movie/popular', { page: '3' }),
+          fetchFromTMDB('/movie/popular', { page: '4' }),
           fetchFromTMDB('/movie/top_rated', { page: '1' }),
           fetchFromTMDB('/movie/top_rated', { page: '2' }),
           fetchFromTMDB('/movie/now_playing', { page: '1' }),
+          fetchFromTMDB('/movie/now_playing', { page: '2' }),
+          fetchFromTMDB('/trending/movie/week', { page: '1' }),
         ]);
 
         const combinedRaw = [
           ...(pop1?.results || []),
           ...(pop2?.results || []),
           ...(pop3?.results || []),
+          ...(pop4?.results || []),
+          ...(trend1?.results || []),
           ...(top1?.results || []),
           ...(top2?.results || []),
           ...(now1?.results || []),
+          ...(now2?.results || []),
         ];
 
         const seenIds = new Set<string>();
@@ -120,21 +142,24 @@ export default function MoviesPage() {
     loadGenreMovies();
   }, [selectedGenre]);
 
-  // Load more movies button handler (fetches next 2 pages from TMDB)
+  // Load more movies button handler (fetches next 3 pages from TMDB)
   const handleLoadMore = async () => {
     setIsLoadingMore(true);
     const nextPage1 = tmdbPage + 1;
     const nextPage2 = tmdbPage + 2;
+    const nextPage3 = tmdbPage + 3;
 
     try {
-      const [d1, d2] = await Promise.all([
+      const [d1, d2, d3] = await Promise.all([
         fetchFromTMDB('/movie/popular', { page: String(nextPage1) }),
         fetchFromTMDB('/movie/popular', { page: String(nextPage2) }),
+        fetchFromTMDB('/movie/popular', { page: String(nextPage3) }),
       ]);
 
       const combined = [
         ...(d1?.results || []),
         ...(d2?.results || []),
+        ...(d3?.results || []),
       ];
 
       if (combined.length > 0) {
@@ -148,7 +173,7 @@ export default function MoviesPage() {
           return [...prev, ...newOnes];
         });
 
-        setTmdbPage(nextPage2);
+        setTmdbPage(nextPage3);
       }
     } catch (err) {
       console.warn('Failed to load more movies:', err);
@@ -499,5 +524,13 @@ export default function MoviesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MoviesPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen py-24 text-center text-xs text-kinotext-muted">Loading catalog...</div>}>
+      <MoviesCatalogContent />
+    </Suspense>
   );
 }

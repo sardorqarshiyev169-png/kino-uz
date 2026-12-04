@@ -284,6 +284,15 @@ export const INITIAL_MOVIES: Movie[] = [
   },
 ];
 
+const EXTRA_TMDB_GENRES: Record<number, { name: string; uzName: string }> = {
+  10759: { name: 'Action & Adventure', uzName: 'Jangari & Sarguzasht' },
+  10762: { name: 'Kids', uzName: 'Bolalar uchun' },
+  10764: { name: 'Reality', uzName: 'Realiti' },
+  10765: { name: 'Sci-Fi & Fantasy', uzName: 'Fantastika' },
+  10766: { name: 'Soap', uzName: 'Serial' },
+  10768: { name: 'War & Politics', uzName: 'Harbiy & Siyosiy' },
+};
+
 // Helper to convert raw TMDB item to our Movie type
 export function formatTmdbItem(item: any, defaultType: 'movie' | 'tv' | 'anime' = 'movie'): Movie {
   const isTV = item.media_type === 'tv' || defaultType === 'tv' || Boolean(item.first_air_date);
@@ -298,7 +307,7 @@ export function formatTmdbItem(item: any, defaultType: 'movie' | 'tv' | 'anime' 
   // Map genre IDs (English for international movies, Uzbek for Uzbek movies)
   const genres = (item.genre_ids || item.genres || []).map((g: any) => {
     const id = typeof g === 'number' ? g : g.id;
-    const found = GENRES.find((x) => x.id === id);
+    const found = GENRES.find((x) => x.id === id) || EXTRA_TMDB_GENRES[id];
     return found ? (isUzbek ? (found.uzName || found.name) : found.name) : (isUzbek ? 'Kino' : 'Movie');
   });
 
@@ -331,6 +340,36 @@ const cache = new Map<string, { timestamp: number; data: any }>();
 const CACHE_TTL = 1000 * 60 * 60; // 1 hour
 
 export async function fetchFromTMDB(endpoint: string, params: Record<string, string> = {}) {
+  const isBrowser = typeof window !== 'undefined';
+
+  if (isBrowser) {
+    const proxyParams = new URLSearchParams({
+      endpoint,
+      language: 'en-US',
+      ...params,
+    });
+    const proxyUrl = `/api/tmdb?${proxyParams.toString()}`;
+
+    const cached = cache.get(proxyUrl);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+      return cached.data;
+    }
+
+    try {
+      const res = await fetch(proxyUrl);
+      if (!res.ok) {
+        console.warn(`TMDB proxy request failed: ${res.status}`);
+        return null;
+      }
+      const data = await res.json();
+      cache.set(proxyUrl, { timestamp: Date.now(), data });
+      return data;
+    } catch (error) {
+      console.warn('TMDB proxy fetch error:', error);
+      return null;
+    }
+  }
+
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || 'c1efa7c793177690f73f07f30cc507fd';
 
   const queryParams = new URLSearchParams({

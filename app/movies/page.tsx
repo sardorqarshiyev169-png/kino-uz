@@ -195,13 +195,26 @@ function MoviesCatalogContent() {
     const timer = setTimeout(async () => {
       try {
         const resolved = resolveSearchQuery(q);
-        const data = await fetchFromTMDB('/search/movie', {
-          query: resolved,
-          include_adult: 'false',
-        });
+        const [data1, data2] = await Promise.all([
+          fetchFromTMDB('/search/movie', {
+            query: resolved,
+            include_adult: 'false',
+            page: '1',
+          }),
+          fetchFromTMDB('/search/movie', {
+            query: resolved,
+            include_adult: 'false',
+            page: '2',
+          }),
+        ]);
 
-        if (data?.results && Array.isArray(data.results)) {
-          const formatted = (data.results as any[])
+        const rawResults = [
+          ...(data1?.results || []),
+          ...(data2?.results || []),
+        ];
+
+        if (rawResults.length > 0 || data1?.results) {
+          const formatted = (rawResults as any[])
             .filter((item) => item.poster_path)
             .map((item) => formatTmdbItem(item, 'movie'));
 

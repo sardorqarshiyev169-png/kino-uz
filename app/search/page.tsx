@@ -32,23 +32,59 @@ function SearchContent() {
       setIsSearching(true);
       try {
         const searchTerm = resolveSearchQuery(q);
-        const data = await fetchFromTMDB('/search/multi', { query: searchTerm });
-        if (data && Array.isArray(data.results)) {
-          let items = (data.results as any[])
-            .filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path);
+        const [data1, data2] = await Promise.all([
+          fetchFromTMDB('/search/multi', { query: searchTerm, page: '1' }),
+          fetchFromTMDB('/search/multi', { query: searchTerm, page: '2' }),
+        ]);
 
-          if (searchTerm === 'Harry Potter') {
-            items = items.filter((x) => (x.vote_count || 0) > 100);
-            items.sort((a, b) => (a.release_date || a.first_air_date || '').localeCompare(b.release_date || b.first_air_date || ''));
-          } else {
-            items.sort((a, b) => ((b.vote_count || 0) * 2 + (b.popularity || 0)) - ((a.vote_count || 0) * 2 + (a.popularity || 0)));
+        const rawResults = [
+          ...(data1?.results || []),
+          ...(data2?.results || []),
+        ];
+
+        const extracted: any[] = [];
+        for (const item of rawResults) {
+          if (item.media_type === 'person' && Array.isArray(item.known_for)) {
+            for (const kf of item.known_for) {
+              if ((kf.media_type === 'movie' || kf.media_type === 'tv') && kf.poster_path) {
+                extracted.push({ ...kf, _matchedActor: item.name });
+              }
+            }
+          } else if ((item.media_type === 'movie' || item.media_type === 'tv') && item.poster_path) {
+            extracted.push(item);
           }
-
-          const formatted = items.slice(0, 40).map((item) =>
-            formatTmdbItem(item, item.media_type === 'tv' ? 'tv' : 'movie')
-          );
-          setTmdbResults(formatted);
         }
+
+        const seenRaw = new Set<string>();
+        let items = extracted.filter((x) => {
+          const key = `${x.media_type}-${x.id}`;
+          if (seenRaw.has(key)) return false;
+          seenRaw.add(key);
+          return true;
+        });
+
+        if (searchTerm === 'Harry Potter') {
+          items = items.filter((x) => (x.vote_count || 0) > 100);
+          items.sort((a, b) => (a.release_date || a.first_air_date || '').localeCompare(b.release_date || b.first_air_date || ''));
+        } else {
+          items.sort((a, b) => ((b.vote_count || 0) * 2 + (b.popularity || 0)) - ((a.vote_count || 0) * 2 + (a.popularity || 0)));
+        }
+
+        const formatted = items.slice(0, 48).map((item) => {
+          const isAnimeItem =
+            Array.isArray(item.genre_ids) &&
+            item.genre_ids.includes(16) &&
+            item.original_language === 'ja';
+          const formattedItem = formatTmdbItem(
+            item,
+            isAnimeItem ? 'anime' : (item.media_type === 'tv' ? 'tv' : 'movie')
+          );
+          if (item._matchedActor) {
+            formattedItem.cast = [{ id: 0, name: item._matchedActor, character: '', profile_path: '' }];
+          }
+          return formattedItem;
+        });
+        setTmdbResults(formatted);
       } catch (e) {
         console.warn('Search fetch error:', e);
       } finally {
@@ -201,6 +237,11 @@ function SearchContent() {
                 <MovieCard key={movie.id} movie={movie} />
               ))}
             </div>
+          </div>
+        ) : isSearching ? (
+          <div className="rounded-2xl border border-kinodark-border bg-kinodark-card p-12 text-center max-w-lg mx-auto">
+            <Loader2 className="h-8 w-8 text-kinopurple-primary animate-spin mx-auto mb-3" />
+            <p className="text-xs text-kinotext-muted">TMDB bazasidan qidirilmoqda...</p>
           </div>
         ) : (
           <div className="rounded-2xl border border-kinodark-border bg-kinodark-card p-12 text-center max-w-lg mx-auto">
